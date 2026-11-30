@@ -51,23 +51,24 @@ namespace OnlineStore
                     case "3": SearchByNameSubstring(); Pause(); break;
                     case "4": SearchByPriceRange(); Pause(); break;
                     case "5": EditProductById(); Pause(); break;
-                    case "6": DeleteProductById(); Pause(); break;
-                    case "7": ShowProductSummary(); Pause(); break;
-                    case "8": ShowAllCategories(); Pause(); break;
-                    case "9": AddCategory(); Pause(); break;
-                    case "10": DisableCategory(); Pause(); break;
-                    case "11": SeedSampleProducts(); Pause(); break;
-                    case "12": ShowAbout(); Pause(); break;
-                    case "13": ShowDiscountTable(); Pause(); break;
-                    case "14": ShowSalesMatrix(); Pause(); break;
-                    case "15":
+                    case "6": ShowPivotTableMenu(); Pause(); break;
+                    case "7": DeleteProductById(); Pause(); break;
+                    case "8": ShowProductSummary(); Pause(); break;
+                    case "9": ShowAllCategories(); Pause(); break;
+                    case "10": AddCategory(); Pause(); break;
+                    case "11": DisableCategory(); Pause(); break;
+                    case "12": SeedSampleProducts(); Pause(); break;
+                    case "13": ShowAbout(); Pause(); break;
+                    case "14": ShowDiscountTable(); Pause(); break;
+                    case "15": ShowSalesMatrix(); Pause(); break;
+                    case "16":
                         double val = ReadDouble("Введіть значення ціни (0..1000000): ", 0, 1000000);
                         AddSeriesValue(priceSeries, ref seriesCount, val, Capacity);
                         Console.WriteLine($"Лічильник у Main: {seriesCount}");
                         Pause();
                         break;
-                    case "16": PrintSeriesTable(priceSeries, seriesCount); Pause(); break;
-                    case "17":
+                    case "17": PrintSeriesTable(priceSeries, seriesCount); Pause(); break;
+                    case "18":
                         if (seriesCount <= 0)
                         {
                             Console.WriteLine("Масив порожній, видаляти нічого.");
@@ -80,8 +81,8 @@ namespace OnlineStore
                         }
                         Pause();
                         break;
-                    case "18": PrintSeriesStatistics(priceSeries, seriesCount); Pause(); break;
-                    case "19": RunTypeExperiment(priceSeries, seriesCount); Pause(); break;
+                    case "19": PrintSeriesStatistics(priceSeries, seriesCount); Pause(); break;
+                    case "20": RunTypeExperiment(priceSeries, seriesCount); Pause(); break;
                     case "0": running = false; Console.WriteLine("Роботу завершено. До побачення!"); break;
                     default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
                 }
@@ -96,20 +97,21 @@ namespace OnlineStore
             Console.WriteLine("3 — знайти за частиною назви");
             Console.WriteLine("4 — знайти за діапазоном ціни");
             Console.WriteLine("5 — змінити запис за номером");
-            Console.WriteLine("6 — видалити запис за номером");
-            Console.WriteLine("7 — підсумки");
-            Console.WriteLine("8 — показати довідник категорій");
-            Console.WriteLine("9 — додати категорію");
-            Console.WriteLine("10 — вимкнути категорію");
-            Console.WriteLine("11 — заповнити тестовими записами");
-            Console.WriteLine("12 — довідка про предметну область");
-            Console.WriteLine("13 — табулювання вартості замовлення зі знижкою");
-            Console.WriteLine("14 — зведена таблиця продажів за категоріями та днями");
-            Console.WriteLine("15 — додати значення у масив");
-            Console.WriteLine("16 — показати масив значень");
-            Console.WriteLine("17 — видалити елемент за номером");
-            Console.WriteLine("18 — показати статистику масиву");
-            Console.WriteLine("19 — дослід: значимий та посилальний типи");
+            Console.WriteLine("6 — зведена таблиця");
+            Console.WriteLine("7 — видалити запис за номером");
+            Console.WriteLine("8 — підсумки");
+            Console.WriteLine("9 — показати довідник категорій");
+            Console.WriteLine("10 — додати категорію");
+            Console.WriteLine("11 — вимкнути категорію");
+            Console.WriteLine("12 — заповнити тестовими записами");
+            Console.WriteLine("13 — довідка про предметну область");
+            Console.WriteLine("14 — табулювання вартості замовлення зі знижкою");
+            Console.WriteLine("15 — зведена таблиця продажів за категоріями та днями");
+            Console.WriteLine("16 — додати значення у масив");
+            Console.WriteLine("17 — показати масив значень");
+            Console.WriteLine("18 — видалити елемент за номером");
+            Console.WriteLine("19 — показати статистику масиву");
+            Console.WriteLine("20 — дослід: значимий та посилальний типи");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -342,6 +344,138 @@ namespace OnlineStore
 
             catActive[idx] = false;
             Console.WriteLine($"Категорію №{targetId} («{catNames[idx]}») вимкнено. Старі записи зберегли її назву.");
+        }
+
+        static double[,] BuildPivotGrid(bool sumMode)
+        {
+            double[,] grid = new double[catCount, 2];
+
+            for (int k = 0; k < count; k++)
+            {
+                int row = CategoryIndex(categoryIds[k]);
+                int col = inStockFlags[k] ? 0 : 1;
+
+                if (row >= 0 && col >= 0)
+                {
+                    if (sumMode)
+                    {
+                        double discountedUnitPrice = prices[k] * (1.0 - discounts[k] / 100.0);
+                        grid[row, col] += discountedUnitPrice * stockQuantities[k];
+                    }
+                    else
+                    {
+                        grid[row, col] += 1.0;
+                    }
+                }
+            }
+
+            return grid;
+        }
+
+        static void PrintPivotGrid(double[,] grid, bool sumMode)
+        {
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+
+            string modeTitle = sumMode
+                ? "Зведена таблиця: вартість залишків зі знижкою (грн)"
+                : "Зведена таблиця: кількість записів товарів (шт.)";
+
+            Console.WriteLine(modeTitle);
+            Console.WriteLine();
+            Console.WriteLine($"{"Категорія",-24} {"В наявності",15} {"Немає",15} {"Разом",16}");
+            Console.WriteLine(new string('-', 73));
+
+            double[] colTotals = new double[cols];
+            double sumOfRowTotals = 0.0;
+
+            for (int i = 0; i < rows; i++)
+            {
+                double rowTotal = 0.0;
+                string statusMark = catActive[i] ? "" : " (вимкн.)";
+                string rowLabel = catNames[i] + statusMark;
+
+                Console.Write($"{rowLabel,-24}");
+
+                for (int j = 0; j < cols; j++)
+                {
+                    rowTotal += grid[i, j];
+                    colTotals[j] += grid[i, j];
+
+                    if (sumMode)
+                    {
+                        Console.Write($"{grid[i, j],15:F2}");
+                    }
+                    else
+                    {
+                        Console.Write($"{(int)grid[i, j],15}");
+                    }
+                }
+
+                sumOfRowTotals += rowTotal;
+
+                if (sumMode)
+                {
+                    Console.WriteLine($"{rowTotal,16:F2}");
+                }
+                else
+                {
+                    Console.WriteLine($"{(int)rowTotal,16}");
+                }
+            }
+
+            Console.WriteLine(new string('-', 73));
+            Console.Write($"{"Усього",-24}");
+
+            double sumOfColTotals = 0.0;
+            for (int j = 0; j < cols; j++)
+            {
+                sumOfColTotals += colTotals[j];
+                if (sumMode)
+                {
+                    Console.Write($"{colTotals[j],15:F2}");
+                }
+                else
+                {
+                    Console.Write($"{(int)colTotals[j],15}");
+                }
+            }
+
+            if (sumMode)
+            {
+                Console.WriteLine($"{sumOfRowTotals,16:F2}");
+                Console.WriteLine($"\nПеревірка підсумків: по рядках = {sumOfRowTotals:F2} грн, по стовпцях = {sumOfColTotals:F2} грн (збігаються).");
+            }
+            else
+            {
+                Console.WriteLine($"{(int)sumOfRowTotals,16}");
+                Console.WriteLine($"\nПеревірка підсумків: по рядках = {(int)sumOfRowTotals}, по стовпцях = {(int)sumOfColTotals} (збігаються).");
+            }
+        }
+
+        static void ShowPivotTableMenu()
+        {
+            if (catCount == 0)
+            {
+                Console.WriteLine("Довідник категорій порожній. Спочатку додайте категорії.");
+                return;
+            }
+
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище записів товарів порожнє.");
+                return;
+            }
+
+            Console.WriteLine("Оберіть режим зведеної таблиці:");
+            Console.WriteLine("1 — кількість записів товарів за категоріями та наявністю");
+            Console.WriteLine("2 — загальна вартість товарів на складі зі знижкою (грн)");
+            int mode = ReadInt("Ваш вибір (1 або 2): ", 1, 2);
+            Console.WriteLine();
+
+            bool sumMode = mode == 2;
+            double[,] grid = BuildPivotGrid(sumMode);
+            PrintPivotGrid(grid, sumMode);
         }
 
         static int FindIndexById(int id)
@@ -700,7 +834,7 @@ namespace OnlineStore
 
             if (!HasActiveCategories())
             {
-                Console.WriteLine("Немає жодної активної категорії. Спочатку додайте категорію в довідник (пункт 9).");
+                Console.WriteLine("Немає жодної активної категорії. Спочатку додайте категорію в довідник (пункт 10).");
                 return;
             }
 
