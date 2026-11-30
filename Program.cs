@@ -228,6 +228,45 @@ namespace OnlineStore
             return "(невідома)";
         }
 
+        static bool HasActiveCategories()
+        {
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catActive[i])
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static void PrintActiveCategories()
+        {
+            Console.WriteLine("Доступні категорії:");
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catActive[i])
+                {
+                    Console.WriteLine($"  {catIds[i]} — {catNames[i]}");
+                }
+            }
+        }
+
+        static int ReadActiveCategoryId()
+        {
+            PrintActiveCategories();
+            while (true)
+            {
+                int selectedId = ReadInt("Оберіть код категорії зі списку: ", 1, int.MaxValue);
+                int idx = CategoryIndex(selectedId);
+                if (idx >= 0 && catActive[idx])
+                {
+                    return selectedId;
+                }
+                Console.WriteLine("Помилка: категорію з таким кодом не знайдено або вона вимкнена.");
+            }
+        }
+
         static void AddCategory()
         {
             if (catCount == CatCapacity)
@@ -320,16 +359,17 @@ namespace OnlineStore
         static void PrintProductHeader()
         {
             Console.WriteLine(
-                $"{"ID",4} {"Артикул",-9} {"Назва",-23} {"Кат.",4} {"Ціна",10} {"Зниж.",7} {"Склад",6} {"Наявн.",7}"
+                $"{"ID",4} {"Артикул",-9} {"Назва",-23} {"Категорія",-18} {"Ціна",10} {"Зниж.",7} {"Склад",6} {"Наявн.",7}"
             );
-            Console.WriteLine(new string('-', 76));
+            Console.WriteLine(new string('-', 90));
         }
 
         static void PrintProductRow(int i)
         {
             string availability = inStockFlags[i] ? "так" : "ні";
+            string categoryTitle = CategoryName(categoryIds[i]);
             Console.WriteLine(
-                $"{ids[i],4} {articles[i],-9} {names[i],-23} {categoryIds[i],4} {prices[i],10:F2} {discounts[i],6:F1}% {stockQuantities[i],6} {availability,7}"
+                $"{ids[i],4} {articles[i],-9} {names[i],-23} {categoryTitle,-18} {prices[i],10:F2} {discounts[i],6:F1}% {stockQuantities[i],6} {availability,7}"
             );
         }
 
@@ -366,7 +406,7 @@ namespace OnlineStore
                 return;
             }
 
-            Console.WriteLine(new string('-', 76));
+            Console.WriteLine(new string('-', 90));
             Console.WriteLine($"Знайдено записів: {found}.");
         }
 
@@ -411,7 +451,7 @@ namespace OnlineStore
                 return;
             }
 
-            Console.WriteLine(new string('-', 76));
+            Console.WriteLine(new string('-', 90));
             Console.WriteLine($"Знайдено записів у діапазоні: {found}.");
         }
 
@@ -448,17 +488,25 @@ namespace OnlineStore
                 names[index] = nameInput.Trim();
             }
 
-            while (true)
+            if (HasActiveCategories())
             {
-                Console.Write($"Код категорії [{categoryIds[index]}] (1..20): ");
-                string catInput = Console.ReadLine();
-                if (string.IsNullOrWhiteSpace(catInput)) break;
-                if (int.TryParse(catInput.Trim(), out int catVal) && catVal >= 1 && catVal <= 20)
+                PrintActiveCategories();
+                while (true)
                 {
-                    categoryIds[index] = catVal;
-                    break;
+                    Console.Write($"Код категорії [{categoryIds[index]} — {CategoryName(categoryIds[index])}]: ");
+                    string catInput = Console.ReadLine();
+                    if (string.IsNullOrWhiteSpace(catInput)) break;
+                    if (int.TryParse(catInput.Trim(), out int catVal))
+                    {
+                        int catIdx = CategoryIndex(catVal);
+                        if (catIdx >= 0 && catActive[catIdx])
+                        {
+                            categoryIds[index] = catVal;
+                            break;
+                        }
+                    }
+                    Console.WriteLine("Помилка: введіть код активної категорії зі списку або натисніть Enter.");
                 }
-                Console.WriteLine("Помилка: введіть ціле число від 1 до 20 або натисніть Enter.");
             }
 
             while (true)
@@ -650,9 +698,15 @@ namespace OnlineStore
                 return;
             }
 
+            if (!HasActiveCategories())
+            {
+                Console.WriteLine("Немає жодної активної категорії. Спочатку додайте категорію в довідник (пункт 9).");
+                return;
+            }
+
             string article = ReadNonEmptyText("Артикул (string): ");
             string name = ReadNonEmptyText("Назва (string): ");
-            int categoryId = ReadInt("Код категорії (int, 1..20): ", 1, 20);
+            int categoryId = ReadActiveCategoryId();
             double price = ReadDouble("Ціна за одиницю (double, 0.01..1000000): ", 0.01, 1000000.0);
             double discount = ReadDouble("Знижка (double, 0..100%): ", 0.0, 100.0);
             int stock = ReadInt("Кількість на складі (int, 0..100000): ", 0, 100000);
@@ -670,7 +724,7 @@ namespace OnlineStore
             count++;
             nextId++;
 
-            Console.WriteLine($"Додано товар №{ids[count - 1]}.");
+            Console.WriteLine($"Додано товар №{ids[count - 1]} ({CategoryName(categoryId)}).");
         }
 
         static void SeedSampleCategories()
@@ -771,7 +825,7 @@ namespace OnlineStore
 
             double totalStockValue = CalculateTotalStockValue(prices, discounts, stockQuantities, count);
 
-            Console.WriteLine(new string('-', 76));
+            Console.WriteLine(new string('-', 90));
             Console.WriteLine($"Записів: {count}.");
             Console.WriteLine($"Загальна вартість товарів на складі зі знижкою: {totalStockValue:F2} грн.");
         }
