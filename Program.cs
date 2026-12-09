@@ -1446,5 +1446,31 @@ namespace OnlineStore
                 Console.WriteLine($"\nЗнайдено записів: {found}.");
             }
         }
+
+        static void PrintStoreVariantHeader()
+        {
+            Console.WriteLine("=== Варіант 14. Інтернет-магазин ===");
+            Console.WriteLine("Сутності: Користувач · Товар · Категорія (довідник)");
+            Console.WriteLine("Поля сутності «Товар»: артикул, назва, код категорії (довідник), ціна, знижка, кількість на складі, чи в наявності.");
+        }
+
+        static void RunStoreChecks()
+        {
+            PrintStoreVariantHeader();
+
+            string dirtyName = "   Механічна    клавіатура   з   підсвіткою   та   довгою   назвою   для   тесту   ширини   ";
+            string cleanName = NormalizeStoreText(dirtyName);
+            Console.WriteLine($"Нормалізовано: «{cleanName}»");
+            Console.WriteLine($"Обрізано до 24: «{FitStoreColumn(cleanName, 24)}»");
+
+            Console.WriteLine($"«Механічна-Про» -> {LooksLikeStoreTitle("Механічна-Про")}");
+            Console.WriteLine($"«Кабель'USB»   -> {LooksLikeStoreTitle("Кабель'USB")}");
+            Console.WriteLine($"«Товар123»     -> {LooksLikeStoreTitle("Товар123")}");
+
+            string sampleProduct = "Механічна клавіатура";
+            Console.WriteLine($"«клав»   -> {MatchesStoreField(sampleProduct, "клав", false)}");
+            Console.WriteLine($"«КЛАВ»   -> {MatchesStoreField(sampleProduct, "КЛАВ", false)}");
+            Console.WriteLine($"«  клав » -> {MatchesStoreField(sampleProduct, "  клав ", false)}");
+        }
     }
 }
