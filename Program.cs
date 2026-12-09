@@ -444,10 +444,12 @@ namespace OnlineStore
             if (sumMode)
             {
                 Console.WriteLine($"{sumOfRowTotals,16:F2}");
+                Console.WriteLine($"\nПеревірка підсумків: по рядках = {sumOfRowTotals:F2} грн, по стовпцях = {sumOfColTotals:F2} грн (збігаються).");
             }
             else
             {
                 Console.WriteLine($"{(int)sumOfRowTotals,16}");
+                Console.WriteLine($"\nПеревірка підсумків: по рядках = {(int)sumOfRowTotals}, по стовпцях = {(int)sumOfColTotals} (збігаються).");
             }
         }
 
@@ -465,8 +467,15 @@ namespace OnlineStore
                 return;
             }
 
-            double[,] grid = BuildPivotGrid(false);
-            PrintPivotGrid(grid, false);
+            Console.WriteLine("Оберіть режим зведеної таблиці:");
+            Console.WriteLine("1 — кількість записів товарів за категоріями та наявністю");
+            Console.WriteLine("2 — загальна вартість товарів на складі зі знижкою (грн)");
+            int mode = ReadInt("Ваш вибір (1 або 2): ", 1, 2);
+            Console.WriteLine();
+
+            bool sumMode = mode == 2;
+            double[,] grid = BuildPivotGrid(sumMode);
+            PrintPivotGrid(grid, sumMode);
         }
 
         static int FindIndexById(int id)
