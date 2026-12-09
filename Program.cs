@@ -1322,5 +1322,129 @@ namespace OnlineStore
             Console.WriteLine(new string('-', 91));
             Console.WriteLine($"Записів: {count}.");
         }
+
+        static bool MatchesStoreField(string fieldValue, string query, bool startsWithOnly)
+        {
+            string normField = NormalizeStoreText(fieldValue);
+            string normQuery = NormalizeStoreText(query);
+
+            if (normField.Length == 0 || normQuery.Length == 0)
+            {
+                return false;
+            }
+
+            if (startsWithOnly)
+            {
+                return normField.StartsWith(normQuery, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return normField.IndexOf(normQuery, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        static void SearchProductsByNameNormalized()
+        {
+            NormalizeStoreRecords();
+
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє, шукати нічого.");
+                return;
+            }
+
+            string query = NormalizeStoreText(ReadNonEmptyText("Введіть частину назви товару: "));
+            if (query.Length == 0)
+            {
+                Console.WriteLine("Порожній запит, нічого шукати.");
+                return;
+            }
+
+            int found = 0;
+            bool headerPrinted = false;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (MatchesStoreField(names[i], query, false))
+                {
+                    if (!headerPrinted)
+                    {
+                        Console.WriteLine();
+                        PrintProductHeader();
+                        headerPrinted = true;
+                    }
+                    PrintProductRow(i);
+                    found++;
+                }
+            }
+
+            if (found == 0)
+            {
+                Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
+                return;
+            }
+
+            Console.WriteLine(new string('-', 90));
+            Console.WriteLine($"Знайдено записів: {found}.");
+        }
+
+        static void SearchStoreProductsMultiField()
+        {
+            NormalizeStoreRecords();
+
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє, шукати нічого.");
+                return;
+            }
+
+            string query = NormalizeStoreText(ReadNonEmptyText("Введіть пошуковий запит: "));
+            if (query.Length == 0)
+            {
+                Console.WriteLine("Порожній запит, нічого шукати.");
+                return;
+            }
+
+            int mode = ReadInt("Режим пошуку (1 — будь-де в рядку, 2 — лише з початку): ", 1, 2);
+            bool startsWithOnly = mode == 2;
+
+            int found = 0;
+            Console.WriteLine();
+
+            for (int i = 0; i < count; i++)
+            {
+                string catTitle = CategoryName(categoryIds[i]);
+                bool matchArticle = MatchesStoreField(articles[i], query, startsWithOnly);
+                bool matchName = MatchesStoreField(names[i], query, startsWithOnly);
+                bool matchCategory = MatchesStoreField(catTitle, query, startsWithOnly);
+
+                if (matchArticle || matchName || matchCategory)
+                {
+                    string matchedFields = "";
+                    if (matchArticle)
+                    {
+                        matchedFields += "артикул";
+                    }
+                    if (matchName)
+                    {
+                        matchedFields += (matchedFields.Length > 0 ? ", " : "") + "назва";
+                    }
+                    if (matchCategory)
+                    {
+                        matchedFields += (matchedFields.Length > 0 ? ", " : "") + "категорія";
+                    }
+
+                    Console.WriteLine($"[{ids[i]}] {FitStoreColumn(names[i], 24)} | {FitStoreColumn(catTitle, 18)} | збіг у полях: {matchedFields}");
+                    found++;
+                }
+            }
+
+            if (found == 0)
+            {
+                Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
+            }
+            else
+            {
+                Console.WriteLine($"\nЗнайдено записів: {found}.");
+            }
+        }
     }
 }
