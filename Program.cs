@@ -8,6 +8,7 @@ namespace OnlineStore
     {
         const int Capacity = 100;
         const int CatCapacity = 20;
+        const int UserCapacity = 30;
 
         static int[] ids = new int[Capacity];
         static string[] articles = new string[Capacity];
@@ -28,10 +29,23 @@ namespace OnlineStore
         static int catCount = 0;
         static int nextCatId = 1;
 
+        static int[] userIds = new int[UserCapacity];
+        static string[] userLogins = new string[UserCapacity];
+        static int[] userPasswordHashes = new int[UserCapacity];
+        static string[] userFullNames = new string[UserCapacity];
+        static string[] userRoles = new string[UserCapacity];
+        static bool[] userActive = new bool[UserCapacity];
+
+        static int userCount = 0;
+        static int nextUserId = 1;
+        static int currentUserIndex = -1;
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
+
+            EnsureDefaultAdmin();
 
             double[] priceSeries = new double[Capacity];
             int seriesCount = 0;
@@ -40,6 +54,12 @@ namespace OnlineStore
 
             while (running)
             {
+                if (currentUserIndex < 0)
+                {
+                    running = RunAuthScreen();
+                    continue;
+                }
+
                 ShowMenu();
                 string choice = Console.ReadLine();
                 Console.WriteLine();
@@ -87,6 +107,194 @@ namespace OnlineStore
                     case "0": running = false; Console.WriteLine("Роботу завершено. До побачення!"); break;
                     default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
                 }
+            }
+        }
+
+        static void EnsureDefaultAdmin()
+        {
+            if (userCount > 0)
+            {
+                return;
+            }
+
+            userIds[userCount] = nextUserId;
+            userLogins[userCount] = "admin";
+            userPasswordHashes[userCount] = PasswordHash("admin123");
+            userFullNames[userCount] = "Адміністратор Системи";
+            userRoles[userCount] = "адміністратор";
+            userActive[userCount] = true;
+            userCount++;
+            nextUserId++;
+        }
+
+        static int PasswordHash(string password)
+        {
+            int hash = 7;
+            for (int i = 0; i < password.Length; i++)
+            {
+                hash = hash * 31 + (int)password[i];
+            }
+            return hash;
+        }
+
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = "";
+
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);
+
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);
+                        Console.Write("\b \b");
+                    }
+                    continue;
+                }
+
+                if (!char.IsControl(key.KeyChar))
+                {
+                    password += key.KeyChar;
+                    Console.Write("*");
+                }
+            }
+        }
+
+        static string ReadBoundedText(string prompt, int minLength, int maxLength)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                string trimmed = input == null ? "" : input.Trim();
+
+                if (trimmed.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка: потрібно щонайменше {minLength} символи.");
+                    continue;
+                }
+
+                if (trimmed.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка: не більше {maxLength} символів.");
+                    continue;
+                }
+
+                return trimmed;
+            }
+        }
+
+        static bool RegisterUser()
+        {
+            if (userCount >= UserCapacity)
+            {
+                Console.WriteLine("Більше користувачів додати не можна.");
+                return false;
+            }
+
+            string login = ReadBoundedText("Логін (3..20 символів): ", 3, 20);
+
+            for (int i = 0; i < userCount; i++)
+            {
+                if (userLogins[i].ToLower() == login.ToLower())
+                {
+                    Console.WriteLine("Такий логін уже зайнятий.");
+                    return false;
+                }
+            }
+
+            string password = ReadPassword("Пароль (мін. 4 символи): ");
+            if (password.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return false;
+            }
+
+            string fullName = ReadBoundedText("Прізвище та ім'я: ", 2, 40);
+
+            userIds[userCount] = nextUserId;
+            userLogins[userCount] = login;
+            userPasswordHashes[userCount] = PasswordHash(password);
+            userFullNames[userCount] = fullName;
+            userRoles[userCount] = "користувач";
+            userActive[userCount] = true;
+            userCount++;
+            nextUserId++;
+
+            Console.WriteLine($"Користувача «{login}» створено.");
+            return true;
+        }
+
+        static int LoginUser()
+        {
+            string login = ReadBoundedText("Логін: ", 1, 20);
+            string password = ReadPassword("Пароль: ");
+            int hash = PasswordHash(password);
+
+            for (int i = 0; i < userCount; i++)
+            {
+                if (userLogins[i].ToLower() == login.ToLower()
+                    && userPasswordHashes[i] == hash
+                    && userActive[i])
+                {
+                    return i;
+                }
+            }
+
+            Console.WriteLine("Неправильний логін або пароль.");
+            return -1;
+        }
+
+        static bool RunAuthScreen()
+        {
+            Console.WriteLine("=== Вхід у систему ===");
+            Console.WriteLine("1 — увійти");
+            Console.WriteLine("2 — зареєструватися");
+            Console.WriteLine("0 — вихід");
+            Console.Write("Ваш вибір: ");
+
+            string choice = Console.ReadLine();
+            Console.WriteLine();
+
+            switch (choice)
+            {
+                case "1":
+                    int idx = LoginUser();
+                    if (idx >= 0)
+                    {
+                        currentUserIndex = idx;
+                        Console.WriteLine($"Вхід виконано: {userFullNames[currentUserIndex]} ({userRoles[currentUserIndex]}).");
+                        Pause();
+                    }
+                    else
+                    {
+                        Pause();
+                    }
+                    return true;
+
+                case "2":
+                    RegisterUser();
+                    Pause();
+                    return true;
+
+                case "0":
+                    Console.WriteLine("Роботу завершено. До побачення!");
+                    return false;
+
+                default:
+                    Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз.");
+                    Pause();
+                    return true;
             }
         }
 
