@@ -83,6 +83,7 @@ namespace OnlineStore
                         break;
                     case "19": PrintSeriesStatistics(priceSeries, seriesCount); Pause(); break;
                     case "20": RunTypeExperiment(priceSeries, seriesCount); Pause(); break;
+                    case "21": InspectTextEncoding(); Pause(); break;
                     case "0": running = false; Console.WriteLine("Роботу завершено. До побачення!"); break;
                     default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
                 }
@@ -112,6 +113,7 @@ namespace OnlineStore
             Console.WriteLine("18 — видалити елемент за номером");
             Console.WriteLine("19 — показати статистику масиву");
             Console.WriteLine("20 — дослід: значимий та посилальний типи");
+            Console.WriteLine("21 — дослід кодів символів та UTF-8");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -1188,289 +1190,26 @@ namespace OnlineStore
             }
         }
 
-        static string NormalizeStoreText(string input)
+        static void InspectTextEncoding()
         {
-            if (input == null)
-            {
-                return "";
-            }
-
-            string result = input.Trim();
-            while (result.Contains("  "))
-            {
-                result = result.Replace("  ", " ");
-            }
-            return result;
-        }
-
-        static string FitStoreColumn(string value, int width)
-        {
-            if (value == null)
-            {
-                value = "";
-            }
-            if (width <= 0)
-            {
-                return "";
-            }
-            if (value.Length <= width)
-            {
-                return value.PadRight(width);
-            }
-            if (width == 1)
-            {
-                return "…";
-            }
-            return value.Substring(0, width - 1) + "…";
-        }
-
-        static bool LooksLikeStoreTitle(string value)
-        {
-            string norm = NormalizeStoreText(value);
-            if (norm.Length < 2)
-            {
-                return false;
-            }
-
-            int letters = 0;
-            for (int i = 0; i < norm.Length; i++)
-            {
-                char c = norm[i];
-                if (char.IsLetter(c))
-                {
-                    letters++;
-                }
-                else if (c != ' ' && c != '-' && c != '\'')
-                {
-                    return false;
-                }
-            }
-
-            return letters >= 2;
-        }
-
-        static string ReadNormalizedStoreText(string prompt, int minLength, int maxLength, bool requireLettersOnly)
-        {
-            while (true)
-            {
-                Console.Write(prompt);
-                string value = NormalizeStoreText(Console.ReadLine() ?? "");
-
-                if (value.Length < minLength)
-                {
-                    Console.WriteLine($"Помилка: потрібно щонайменше {minLength} символи.");
-                    continue;
-                }
-
-                if (value.Length > maxLength)
-                {
-                    Console.WriteLine($"Помилка: не більше {maxLength} символів.");
-                    continue;
-                }
-
-                if (requireLettersOnly && !LooksLikeStoreTitle(value))
-                {
-                    Console.WriteLine("Помилка: допускаються лише літери, пробіли, дефіс і апостроф (мінімум 2 літери).");
-                    continue;
-                }
-
-                return value;
-            }
-        }
-
-        static void NormalizeStoreRecords()
-        {
-            for (int i = 0; i < count; i++)
-            {
-                articles[i] = NormalizeStoreText(articles[i]);
-                names[i] = NormalizeStoreText(names[i]);
-            }
-
-            for (int i = 0; i < catCount; i++)
-            {
-                catNames[i] = NormalizeStoreText(catNames[i]);
-            }
-        }
-
-        static void PrintFormattedStoreCatalog()
-        {
-            NormalizeStoreRecords();
-
-            if (count == 0)
-            {
-                Console.WriteLine("Записів поки немає.");
-                return;
-            }
-
-            Console.WriteLine(
-                $"{FitStoreColumn("ID", 4)} {FitStoreColumn("Артикул", 9)} {FitStoreColumn("Назва", 24)} {FitStoreColumn("Категорія", 18)} {FitStoreColumn("Ціна", 10)} {FitStoreColumn("Зниж.", 7)} {FitStoreColumn("Склад", 6)} {FitStoreColumn("Наявн.", 7)}"
-            );
-            Console.WriteLine(new string('-', 91));
-
-            for (int i = 0; i < count; i++)
-            {
-                string availability = inStockFlags[i] ? "так" : "ні";
-                string categoryTitle = CategoryName(categoryIds[i]);
-                string priceText = prices[i].ToString("F2", CultureInfo.InvariantCulture);
-                string discText = discounts[i].ToString("F1", CultureInfo.InvariantCulture) + "%";
-
-                Console.WriteLine(
-                    $"{FitStoreColumn(ids[i].ToString(), 4)} {FitStoreColumn(articles[i], 9)} {FitStoreColumn(names[i], 24)} {FitStoreColumn(categoryTitle, 18)} {FitStoreColumn(priceText, 10)} {FitStoreColumn(discText, 7)} {FitStoreColumn(stockQuantities[i].ToString(), 6)} {FitStoreColumn(availability, 7)}"
-                );
-            }
-
-            Console.WriteLine(new string('-', 91));
-            Console.WriteLine($"Записів: {count}.");
-        }
-
-        static bool MatchesStoreField(string fieldValue, string query, bool startsWithOnly)
-        {
-            string normField = NormalizeStoreText(fieldValue);
-            string normQuery = NormalizeStoreText(query);
-
-            if (normField.Length == 0 || normQuery.Length == 0)
-            {
-                return false;
-            }
-
-            if (startsWithOnly)
-            {
-                return normField.StartsWith(normQuery, StringComparison.OrdinalIgnoreCase);
-            }
-
-            return normField.IndexOf(normQuery, StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        static void SearchProductsByNameNormalized()
-        {
-            NormalizeStoreRecords();
-
-            if (count == 0)
-            {
-                Console.WriteLine("Сховище порожнє, шукати нічого.");
-                return;
-            }
-
-            string query = NormalizeStoreText(ReadNonEmptyText("Введіть частину назви товару: "));
-            if (query.Length == 0)
-            {
-                Console.WriteLine("Порожній запит, нічого шукати.");
-                return;
-            }
-
-            int found = 0;
-            bool headerPrinted = false;
-
-            for (int i = 0; i < count; i++)
-            {
-                if (MatchesStoreField(names[i], query, false))
-                {
-                    if (!headerPrinted)
-                    {
-                        Console.WriteLine();
-                        PrintProductHeader();
-                        headerPrinted = true;
-                    }
-                    PrintProductRow(i);
-                    found++;
-                }
-            }
-
-            if (found == 0)
-            {
-                Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
-                return;
-            }
-
-            Console.WriteLine(new string('-', 90));
-            Console.WriteLine($"Знайдено записів: {found}.");
-        }
-
-        static void SearchStoreProductsMultiField()
-        {
-            NormalizeStoreRecords();
-
-            if (count == 0)
-            {
-                Console.WriteLine("Сховище порожнє, шукати нічого.");
-                return;
-            }
-
-            string query = NormalizeStoreText(ReadNonEmptyText("Введіть пошуковий запит: "));
-            if (query.Length == 0)
-            {
-                Console.WriteLine("Порожній запит, нічого шукати.");
-                return;
-            }
-
-            int mode = ReadInt("Режим пошуку (1 — будь-де в рядку, 2 — лише з початку): ", 1, 2);
-            bool startsWithOnly = mode == 2;
-
-            int found = 0;
+            string text = ReadNonEmptyText("Введіть рядок для аналізу: ");
             Console.WriteLine();
+            Console.WriteLine($"{"Символ",8} | {"Код",8} | {"Байтів UTF-8",12}");
+            Console.WriteLine(new string('-', 35));
 
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < text.Length; i++)
             {
-                string catTitle = CategoryName(categoryIds[i]);
-                bool matchArticle = MatchesStoreField(articles[i], query, startsWithOnly);
-                bool matchName = MatchesStoreField(names[i], query, startsWithOnly);
-                bool matchCategory = MatchesStoreField(catTitle, query, startsWithOnly);
-
-                if (matchArticle || matchName || matchCategory)
-                {
-                    string matchedFields = "";
-                    if (matchArticle)
-                    {
-                        matchedFields += "артикул";
-                    }
-                    if (matchName)
-                    {
-                        matchedFields += (matchedFields.Length > 0 ? ", " : "") + "назва";
-                    }
-                    if (matchCategory)
-                    {
-                        matchedFields += (matchedFields.Length > 0 ? ", " : "") + "категорія";
-                    }
-
-                    Console.WriteLine($"[{ids[i]}] {FitStoreColumn(names[i], 24)} | {FitStoreColumn(catTitle, 18)} | збіг у полях: {matchedFields}");
-                    found++;
-                }
+                char ch = text[i];
+                int code = (int)ch;
+                int byteCount = Encoding.UTF8.GetByteCount(ch.ToString());
+                string displayChar = char.IsWhiteSpace(ch) ? $"[{code}]" : ch.ToString();
+                Console.WriteLine($"{displayChar,8} | {code,8} | {byteCount,12}");
             }
 
-            if (found == 0)
-            {
-                Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
-            }
-            else
-            {
-                Console.WriteLine($"\nЗнайдено записів: {found}.");
-            }
-        }
-
-        static void PrintStoreVariantHeader()
-        {
-            Console.WriteLine("=== Варіант 14. Інтернет-магазин ===");
-            Console.WriteLine("Сутності: Користувач · Товар · Категорія (довідник)");
-            Console.WriteLine("Поля сутності «Товар»: артикул, назва, код категорії (довідник), ціна, знижка, кількість на складі, чи в наявності.");
-        }
-
-        static void RunStoreChecks()
-        {
-            PrintStoreVariantHeader();
-
-            string dirtyName = "   Механічна    клавіатура   з   підсвіткою   та   довгою   назвою   для   тесту   ширини   ";
-            string cleanName = NormalizeStoreText(dirtyName);
-            Console.WriteLine($"Нормалізовано: «{cleanName}»");
-            Console.WriteLine($"Обрізано до 24: «{FitStoreColumn(cleanName, 24)}»");
-
-            Console.WriteLine($"«Механічна-Про» -> {LooksLikeStoreTitle("Механічна-Про")}");
-            Console.WriteLine($"«Кабель'USB»   -> {LooksLikeStoreTitle("Кабель'USB")}");
-            Console.WriteLine($"«Товар123»     -> {LooksLikeStoreTitle("Товар123")}");
-
-            string sampleProduct = "Механічна клавіатура";
-            Console.WriteLine($"«клав»   -> {MatchesStoreField(sampleProduct, "клав", false)}");
-            Console.WriteLine($"«КЛАВ»   -> {MatchesStoreField(sampleProduct, "КЛАВ", false)}");
-            Console.WriteLine($"«  клав » -> {MatchesStoreField(sampleProduct, "  клав ", false)}");
+            int totalBytes = Encoding.UTF8.GetByteCount(text);
+            Console.WriteLine(new string('-', 35));
+            Console.WriteLine($"Всього символів: {text.Length}");
+            Console.WriteLine($"Всього байтів у UTF-8: {totalBytes}");
         }
     }
 }
