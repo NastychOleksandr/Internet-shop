@@ -104,6 +104,8 @@ namespace OnlineStore
                     case "19": PrintSeriesStatistics(priceSeries, seriesCount); Pause(); break;
                     case "20": RunTypeExperiment(priceSeries, seriesCount); Pause(); break;
                     case "21": InspectTextEncoding(); Pause(); break;
+                    case "22": ChangePassword(); Pause(); break;
+                    case "23": LogoutUser(); Pause(); break;
                     case "0": running = false; Console.WriteLine("Роботу завершено. До побачення!"); break;
                     default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
                 }
@@ -125,6 +127,28 @@ namespace OnlineStore
             userActive[userCount] = true;
             userCount++;
             nextUserId++;
+        }
+
+        static bool IsAdmin()
+        {
+            return currentUserIndex >= 0 && currentUserIndex < userCount && userRoles[currentUserIndex] == "адміністратор";
+        }
+
+        static bool EnsureAuthenticated(bool requireAdmin)
+        {
+            if (currentUserIndex < 0 || currentUserIndex >= userCount || !userActive[currentUserIndex])
+            {
+                Console.WriteLine("Доступ заборонено: виконайте вхід у систему.");
+                return false;
+            }
+
+            if (requireAdmin && userRoles[currentUserIndex] != "адміністратор")
+            {
+                Console.WriteLine("Доступ заборонено: ця дія доступна лише адміністратору.");
+                return false;
+            }
+
+            return true;
         }
 
         static int PasswordHash(string password)
@@ -298,31 +322,95 @@ namespace OnlineStore
             }
         }
 
+        static void LogoutUser()
+        {
+            if (!EnsureAuthenticated(false))
+            {
+                return;
+            }
+
+            Console.WriteLine($"Користувач «{userLogins[currentUserIndex]}» вийшов із системи.");
+            currentUserIndex = -1;
+        }
+
+        static void ChangePassword()
+        {
+            if (!EnsureAuthenticated(false))
+            {
+                return;
+            }
+
+            string currentPassword = ReadPassword("Введіть поточний пароль: ");
+            if (PasswordHash(currentPassword) != userPasswordHashes[currentUserIndex])
+            {
+                Console.WriteLine("Помилка: неправильний поточний пароль.");
+                return;
+            }
+
+            string newPassword = ReadPassword("Введіть новий пароль (мін. 4 символи): ");
+            if (newPassword.Length < 4)
+            {
+                Console.WriteLine("Помилка: новий пароль закороткий.");
+                return;
+            }
+
+            string confirmPassword = ReadPassword("Повторіть новий пароль: ");
+            if (newPassword != confirmPassword)
+            {
+                Console.WriteLine("Помилка: нові паролі не збігаються.");
+                return;
+            }
+
+            userPasswordHashes[currentUserIndex] = PasswordHash(newPassword);
+            Console.WriteLine("Пароль успішно змінено.");
+        }
+
         static void ShowMenu()
         {
-            Console.WriteLine("=== Інтернет-магазин ===");
+            bool admin = IsAdmin();
+            Console.WriteLine($"=== Інтернет-магазин [{userRoles[currentUserIndex]}] ===");
             Console.WriteLine("1 — показати всі записи");
-            Console.WriteLine("2 — додати запис");
+            if (admin)
+            {
+                Console.WriteLine("2 — додати запис");
+            }
             Console.WriteLine("3 — знайти за частиною назви");
             Console.WriteLine("4 — знайти за діапазоном ціни");
-            Console.WriteLine("5 — змінити запис за номером");
+            if (admin)
+            {
+                Console.WriteLine("5 — змінити запис за номером");
+            }
             Console.WriteLine("6 — зведена таблиця");
-            Console.WriteLine("7 — видалити запис за номером");
+            if (admin)
+            {
+                Console.WriteLine("7 — видалити запис за номером");
+            }
             Console.WriteLine("8 — підсумки");
-            Console.WriteLine("9 — показати довідник категорій");
-            Console.WriteLine("10 — додати категорію");
-            Console.WriteLine("11 — вимкнути категорію");
-            Console.WriteLine("12 — заповнити тестовими записами");
+            if (admin)
+            {
+                Console.WriteLine("9 — показати довідник категорій");
+                Console.WriteLine("10 — додати категорію");
+                Console.WriteLine("11 — вимкнути категорію");
+                Console.WriteLine("12 — заповнити тестовими записами");
+            }
             Console.WriteLine("13 — довідка про предметну область");
             Console.WriteLine("14 — табулювання вартості замовлення зі знижкою");
             Console.WriteLine("15 — зведена таблиця продажів за категоріями та днями");
-            Console.WriteLine("16 — додати значення у масив");
+            if (admin)
+            {
+                Console.WriteLine("16 — додати значення у масив");
+            }
             Console.WriteLine("17 — показати масив значень");
-            Console.WriteLine("18 — видалити елемент за номером");
+            if (admin)
+            {
+                Console.WriteLine("18 — видалити елемент за номером");
+            }
             Console.WriteLine("19 — показати статистику масиву");
             Console.WriteLine("20 — дослід: значимий та посилальний типи");
             Console.WriteLine("21 — дослід кодів символів та UTF-8");
-            Console.WriteLine("0 — вихід");
+            Console.WriteLine("22 — змінити пароль");
+            Console.WriteLine("23 — вийти з акаунта");
+            Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
         }
 
@@ -335,6 +423,8 @@ namespace OnlineStore
 
         static void ShowAbout()
         {
+            if (!EnsureAuthenticated(false)) return;
+
             Console.WriteLine("Тема проєкту: №14. Інтернет-магазин");
             Console.WriteLine("Сутності: Користувач, Товар (головна), Категорія (довідник).");
             Console.WriteLine("\nПоля головної сутності «Товар» (7 полів):");
@@ -481,6 +571,8 @@ namespace OnlineStore
 
         static void AddCategory()
         {
+            if (!EnsureAuthenticated(true)) return;
+
             if (catCount == CatCapacity)
             {
                 Console.WriteLine("Довідник категорій заповнений.");
@@ -509,6 +601,8 @@ namespace OnlineStore
 
         static void ShowAllCategories()
         {
+            if (!EnsureAuthenticated(true)) return;
+
             if (catCount == 0)
             {
                 Console.WriteLine("Довідник категорій порожній.");
@@ -530,6 +624,8 @@ namespace OnlineStore
 
         static void DisableCategory()
         {
+            if (!EnsureAuthenticated(true)) return;
+
             if (catCount == 0)
             {
                 Console.WriteLine("Довідник категорій порожній.");
@@ -665,6 +761,8 @@ namespace OnlineStore
 
         static void ShowPivotTableMenu()
         {
+            if (!EnsureAuthenticated(false)) return;
+
             if (catCount == 0)
             {
                 Console.WriteLine("Довідник категорій порожній. Спочатку додайте категорії.");
@@ -719,6 +817,8 @@ namespace OnlineStore
 
         static void SearchByNameSubstring()
         {
+            if (!EnsureAuthenticated(false)) return;
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє, шукати нічого.");
@@ -756,6 +856,8 @@ namespace OnlineStore
 
         static void SearchByPriceRange()
         {
+            if (!EnsureAuthenticated(false)) return;
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє, шукати нічого.");
@@ -801,6 +903,8 @@ namespace OnlineStore
 
         static void EditProductById()
         {
+            if (!EnsureAuthenticated(true)) return;
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє, змінювати нічого.");
@@ -921,6 +1025,8 @@ namespace OnlineStore
 
         static void DeleteProductById()
         {
+            if (!EnsureAuthenticated(true)) return;
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє, видаляти нічого.");
@@ -1013,6 +1119,8 @@ namespace OnlineStore
 
         static void ShowProductSummary()
         {
+            if (!EnsureAuthenticated(false)) return;
+
             if (!CalculateProductSummary(
                     out int totalRecords,
                     out double discountedStockTotal,
@@ -1036,6 +1144,8 @@ namespace OnlineStore
 
         static void AddProduct()
         {
+            if (!EnsureAuthenticated(true)) return;
+
             if (count == Capacity)
             {
                 Console.WriteLine("Сховище заповнене, видаліть щось зайве.");
@@ -1097,6 +1207,8 @@ namespace OnlineStore
 
         static void SeedSampleProducts()
         {
+            if (!EnsureAuthenticated(true)) return;
+
             SeedSampleCategories();
 
             string[] sampleArticles = { "ART-001", "ART-002", "ART-003", "ART-004", "ART-005", "ART-006" };
@@ -1154,6 +1266,8 @@ namespace OnlineStore
 
         static void ShowAllProducts()
         {
+            if (!EnsureAuthenticated(false)) return;
+
             if (count == 0)
             {
                 Console.WriteLine("Записів поки немає.");
@@ -1197,6 +1311,8 @@ namespace OnlineStore
 
         static void ShowDiscountTable()
         {
+            if (!EnsureAuthenticated(false)) return;
+
             double basePricePerKg = ReadDouble("Введіть базову ціну за 1 кг (грн, 1-100000): ", 1.0, 100000.0);
             double fromWeight = ReadDouble("Введіть початкову вагу (кг, 0.1-50): ", 0.1, 50.0);
             double toWeight = ReadDouble("Введіть кінцеву вагу (кг, від початкової до 50): ", fromWeight, 50.0);
@@ -1246,6 +1362,8 @@ namespace OnlineStore
 
         static void ShowSalesMatrix()
         {
+            if (!EnsureAuthenticated(false)) return;
+
             int rows = ReadInt("Введіть кількість категорій товарів (рядків, від 1 до 15): ", 1, 15);
             int cols = ReadInt("Введіть кількість днів тижня (стовпців, від 1 до 7): ", 1, 7);
 
@@ -1266,6 +1384,8 @@ namespace OnlineStore
 
         static void AddSeriesValue(double[] values, ref int itemsCount, double newValue, int capacity)
         {
+            if (!EnsureAuthenticated(true)) return;
+
             if (itemsCount >= capacity)
             {
                 Console.WriteLine("Місця в масиві немає.");
@@ -1278,6 +1398,8 @@ namespace OnlineStore
 
         static void PrintSeriesTable(double[] values, int itemsCount)
         {
+            if (!EnsureAuthenticated(false)) return;
+
             if (itemsCount <= 0)
             {
                 Console.WriteLine("Масив порожній.");
@@ -1295,6 +1417,8 @@ namespace OnlineStore
 
         static void RemoveSeriesAt(double[] values, ref int itemsCount, int index)
         {
+            if (!EnsureAuthenticated(true)) return;
+
             if (index < 1 || index > itemsCount)
             {
                 Console.WriteLine("Помилка: неправильний номер елемента. Змін немає.");
@@ -1349,6 +1473,8 @@ namespace OnlineStore
 
         static void PrintSeriesStatistics(double[] values, int itemsCount)
         {
+            if (!EnsureAuthenticated(false)) return;
+
             if (!FindSeriesMax(values, itemsCount, out double maxValue, out int maxNumber))
             {
                 Console.WriteLine("Набір порожній: статистики немає.");
@@ -1378,6 +1504,8 @@ namespace OnlineStore
 
         static void RunTypeExperiment(double[] values, int itemsCount)
         {
+            if (!EnsureAuthenticated(false)) return;
+
             int sampleInt = 15;
             Console.WriteLine($"Значущий тип int до виклику: {sampleInt}");
             ChangeIntWithoutRef(sampleInt);
@@ -1400,6 +1528,8 @@ namespace OnlineStore
 
         static void InspectTextEncoding()
         {
+            if (!EnsureAuthenticated(false)) return;
+
             string text = ReadNonEmptyText("Введіть рядок для аналізу: ");
             Console.WriteLine();
             Console.WriteLine($"{"Символ",8} | {"Код",8} | {"Байтів UTF-8",12}");
