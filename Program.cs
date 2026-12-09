@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace OnlineStore
@@ -45,7 +46,9 @@ namespace OnlineStore
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
+            Console.WriteLine($"Шлях до файлів даних: {PathTo("")}");
             EnsureDefaultAdmin();
+            LoadRecords();
 
             double[] priceSeries = new double[Capacity];
             int seriesCount = 0;
@@ -72,8 +75,8 @@ namespace OnlineStore
                     case "4": SearchByPriceRange(); Pause(); break;
                     case "5": EditProductById(); Pause(); break;
                     case "6": ShowPivotTableMenu(); Pause(); break;
-                    case "7": DeleteProductById(); Pause(); break;
-                    case "8": ShowProductSummary(); Pause(); break;
+                    case "7": SaveRecords(); Pause(); break;
+                    case "8": LoadRecords(); Pause(); break;
                     case "9": ShowAllCategories(); Pause(); break;
                     case "10": AddCategory(); Pause(); break;
                     case "11": DisableCategory(); Pause(); break;
@@ -106,10 +109,122 @@ namespace OnlineStore
                     case "21": InspectTextEncoding(); Pause(); break;
                     case "22": ChangePassword(); Pause(); break;
                     case "23": LogoutUser(); Pause(); break;
+                    case "24": DeleteProductById(); Pause(); break;
+                    case "25": ShowProductSummary(); Pause(); break;
                     case "0": running = false; Console.WriteLine("Роботу завершено. До побачення!"); break;
                     default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
                 }
             }
+        }
+
+        static string PathTo(string name)
+        {
+            return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static string RecordToLine(int i)
+        {
+            return ids[i] + ";"
+                + articles[i] + ";"
+                + names[i] + ";"
+                + categoryIds[i] + ";"
+                + prices[i].ToString(CultureInfo.InvariantCulture) + ";"
+                + discounts[i].ToString(CultureInfo.InvariantCulture) + ";"
+                + stockQuantities[i] + ";"
+                + (inStockFlags[i] ? "1" : "0");
+        }
+
+        static void SaveRecords()
+        {
+            if (!EnsureAuthenticated(true)) return;
+
+            string path = PathTo("records.txt");
+            string[] lines = new string[count];
+
+            for (int i = 0; i < count; i++)
+            {
+                lines[i] = RecordToLine(i);
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено записів: {count} ({path}).");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти: {e.Message}");
+            }
+        }
+
+        static void LoadRecords()
+        {
+            string path = PathTo("records.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл records.txt не знайдено, починаємо з порожнього сховища записів.");
+                return;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати records.txt: {e.Message}");
+                return;
+            }
+
+            count = 0;
+            int maxId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;
+                if (count == Capacity)
+                {
+                    Console.WriteLine("Досягнуто межі сховища записів, решту рядків пропущено.");
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 8) continue;
+
+                if (!int.TryParse(parts[0], out int id) || id <= 0) continue;
+                string article = parts[1].Trim();
+                string name = parts[2].Trim();
+                if (article.Length == 0 || name.Length == 0) continue;
+                if (!int.TryParse(parts[3], out int catId) || catId <= 0) continue;
+                if (!double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double price)) continue;
+                if (!double.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out double discount)) continue;
+                if (!int.TryParse(parts[6], out int stock) || stock < 0) continue;
+
+                bool inStock;
+                string flagStr = parts[7].Trim().ToLower();
+                if (flagStr == "1" || flagStr == "true" || flagStr == "так")
+                    inStock = true;
+                else if (flagStr == "0" || flagStr == "false" || flagStr == "ні")
+                    inStock = false;
+                else
+                    continue;
+
+                ids[count] = id;
+                articles[count] = article;
+                names[count] = name;
+                categoryIds[count] = catId;
+                prices[count] = price;
+                discounts[count] = discount;
+                stockQuantities[count] = stock;
+                inStockFlags[count] = inStock;
+
+                if (id > maxId) maxId = id;
+                count++;
+            }
+
+            nextId = maxId + 1;
+            Console.WriteLine($"Завантажено записів: {count}.");
         }
 
         static void EnsureDefaultAdmin()
@@ -383,9 +498,9 @@ namespace OnlineStore
             Console.WriteLine("6 — зведена таблиця");
             if (admin)
             {
-                Console.WriteLine("7 — видалити запис за номером");
+                Console.WriteLine("7 — зберегти у файл");
+                Console.WriteLine("8 — завантажити з файлу");
             }
-            Console.WriteLine("8 — підсумки");
             if (admin)
             {
                 Console.WriteLine("9 — показати довідник категорій");
@@ -410,6 +525,11 @@ namespace OnlineStore
             Console.WriteLine("21 — дослід кодів символів та UTF-8");
             Console.WriteLine("22 — змінити пароль");
             Console.WriteLine("23 — вийти з акаунта");
+            if (admin)
+            {
+                Console.WriteLine("24 — видалити запис за номером");
+            }
+            Console.WriteLine("25 — підсумки");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
         }
@@ -425,7 +545,7 @@ namespace OnlineStore
         {
             if (!EnsureAuthenticated(false)) return;
 
-            Console.WriteLine("Тема проєкту: №14. Інтернет-магазин");
+            Console.WriteLine("Тема проєкту: №15. Інтернет-магазин");
             Console.WriteLine("Сутності: Користувач, Товар (головна), Категорія (довідник).");
             Console.WriteLine("\nПоля головної сутності «Товар» (7 полів):");
             Console.WriteLine("  1. артикул             (string) — унікальний код товару");
