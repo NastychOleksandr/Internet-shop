@@ -41,6 +41,8 @@ namespace OnlineStore
         static int nextUserId = 1;
         static int currentUserIndex = -1;
 
+        static bool hasUnsavedChanges = false;
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -110,10 +112,45 @@ namespace OnlineStore
                     case "23": LogoutUser(); Pause(); break;
                     case "24": DeleteProductById(); Pause(); break;
                     case "25": ShowProductSummary(); Pause(); break;
-                    case "0": running = false; Console.WriteLine("Роботу завершено. До побачення!"); break;
+                    case "0": running = !ConfirmExitWithUnsavedChanges(); break;
                     default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
                 }
             }
+
+            Console.WriteLine("Роботу завершено. До побачення!");
+        }
+
+        static bool ConfirmExitWithUnsavedChanges()
+        {
+            if (!hasUnsavedChanges)
+            {
+                return true;
+            }
+
+            bool saveBeforeExit = ReadYesNo("Є незбережені зміни. Зберегти дані перед виходом? (так/ні): ");
+            if (saveBeforeExit)
+            {
+                if (IsAdmin())
+                {
+                    SaveCategories();
+                    SaveRecords();
+                    SaveUsers();
+                    if (hasUnsavedChanges)
+                    {
+                        return !ReadYesNo("Не всі дані вдалося зберегти. Все одно вийти без збереження? (так/ні): ");
+                    }
+                }
+                else
+                {
+                    SaveUsers();
+                    if (hasUnsavedChanges)
+                    {
+                        return !ReadYesNo("Збереження записів і категорій доступне лише адміністратору. Вийти? (так/ні): ");
+                    }
+                }
+            }
+
+            return true;
         }
 
         static string PathTo(string name)
@@ -127,6 +164,7 @@ namespace OnlineStore
             EnsureDefaultAdmin();
             LoadCategories();
             LoadRecords();
+            hasUnsavedChanges = false;
         }
 
         static void SaveAllData()
@@ -146,6 +184,7 @@ namespace OnlineStore
             EnsureDefaultAdmin();
             LoadCategories();
             LoadRecords();
+            hasUnsavedChanges = false;
             currentUserIndex = -1;
             Console.WriteLine("Дані перезавантажено. Виконайте повторний вхід.");
         }
@@ -174,6 +213,7 @@ namespace OnlineStore
             }
             catch (IOException e)
             {
+                hasUnsavedChanges = true;
                 Console.WriteLine($"Не вдалося зберегти categories.txt: {e.Message}");
             }
         }
@@ -261,10 +301,12 @@ namespace OnlineStore
             try
             {
                 File.WriteAllLines(path, lines, Encoding.UTF8);
+                hasUnsavedChanges = false;
                 Console.WriteLine($"Збережено користувачів: {userCount} ({path}).");
             }
             catch (IOException e)
             {
+                hasUnsavedChanges = true;
                 Console.WriteLine($"Не вдалося зберегти users.txt: {e.Message}");
             }
         }
@@ -367,6 +409,7 @@ namespace OnlineStore
             }
             catch (IOException e)
             {
+                hasUnsavedChanges = true;
                 Console.WriteLine($"Не вдалося зберегти: {e.Message}");
             }
         }
@@ -456,6 +499,7 @@ namespace OnlineStore
             userActive[userCount] = true;
             userCount++;
             nextUserId++;
+            hasUnsavedChanges = true;
         }
 
         static bool IsAdmin()
@@ -583,6 +627,7 @@ namespace OnlineStore
             userActive[userCount] = true;
             userCount++;
             nextUserId++;
+            hasUnsavedChanges = true;
 
             Console.WriteLine($"Користувача «{login}» створено.");
             return true;
@@ -641,8 +686,7 @@ namespace OnlineStore
                     return true;
 
                 case "0":
-                    Console.WriteLine("Роботу завершено. До побачення!");
-                    return false;
+                    return !ConfirmExitWithUnsavedChanges();
 
                 default:
                     Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз.");
@@ -691,6 +735,7 @@ namespace OnlineStore
             }
 
             userPasswordHashes[currentUserIndex] = PasswordHash(newPassword);
+            hasUnsavedChanges = true;
             Console.WriteLine("Пароль успішно змінено.");
         }
 
@@ -929,6 +974,7 @@ namespace OnlineStore
             catActive[catCount] = true;
             catCount++;
             nextCatId++;
+            hasUnsavedChanges = true;
 
             Console.WriteLine($"Додано категорію №{catIds[catCount - 1]}: «{name}».");
         }
@@ -983,6 +1029,7 @@ namespace OnlineStore
             }
 
             catActive[idx] = false;
+            hasUnsavedChanges = true;
             Console.WriteLine($"Категорію №{targetId} («{catNames[idx]}») вимкнено. Старі записи зберегли її назву.");
         }
 
@@ -1354,6 +1401,7 @@ namespace OnlineStore
                 Console.WriteLine("Помилка: введіть «так», «ні» або натисніть Enter.");
             }
 
+            hasUnsavedChanges = true;
             Console.WriteLine($"Запис №{ids[index]} оновлено.");
         }
 
@@ -1397,6 +1445,7 @@ namespace OnlineStore
             }
 
             count--;
+            hasUnsavedChanges = true;
             Console.WriteLine($"Запис №{targetId} видалено. Залишилось записів: {count}.");
         }
 
@@ -1511,6 +1560,7 @@ namespace OnlineStore
 
             count++;
             nextId++;
+            hasUnsavedChanges = true;
 
             Console.WriteLine($"Додано товар №{ids[count - 1]} ({CategoryName(categoryId)}).");
         }
@@ -1537,6 +1587,8 @@ namespace OnlineStore
                 catCount++;
                 nextCatId++;
             }
+
+            hasUnsavedChanges = true;
         }
 
         static void SeedSampleProducts()
@@ -1575,6 +1627,11 @@ namespace OnlineStore
                 count++;
                 nextId++;
                 added++;
+            }
+
+            if (added > 0)
+            {
+                hasUnsavedChanges = true;
             }
 
             Console.WriteLine($"Додано тестових записів: {added}. Усього записів у сховищі: {count}.");
