@@ -47,8 +47,7 @@ namespace OnlineStore
             Console.InputEncoding = Encoding.UTF8;
 
             Console.WriteLine($"Шлях до файлів даних: {PathTo("")}");
-            EnsureDefaultAdmin();
-            LoadRecords();
+            LoadAllDataOnStartup();
 
             double[] priceSeries = new double[Capacity];
             int seriesCount = 0;
@@ -75,8 +74,8 @@ namespace OnlineStore
                     case "4": SearchByPriceRange(); Pause(); break;
                     case "5": EditProductById(); Pause(); break;
                     case "6": ShowPivotTableMenu(); Pause(); break;
-                    case "7": SaveRecords(); Pause(); break;
-                    case "8": LoadRecords(); Pause(); break;
+                    case "7": SaveAllData(); Pause(); break;
+                    case "8": LoadAllData(); Pause(); break;
                     case "9": ShowAllCategories(); Pause(); break;
                     case "10": AddCategory(); Pause(); break;
                     case "11": DisableCategory(); Pause(); break;
@@ -120,6 +119,221 @@ namespace OnlineStore
         static string PathTo(string name)
         {
             return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static void LoadAllDataOnStartup()
+        {
+            LoadUsers();
+            EnsureDefaultAdmin();
+            LoadCategories();
+            LoadRecords();
+        }
+
+        static void SaveAllData()
+        {
+            if (!EnsureAuthenticated(true)) return;
+
+            SaveCategories();
+            SaveRecords();
+            SaveUsers();
+        }
+
+        static void LoadAllData()
+        {
+            if (!EnsureAuthenticated(true)) return;
+
+            LoadUsers();
+            EnsureDefaultAdmin();
+            LoadCategories();
+            LoadRecords();
+            currentUserIndex = -1;
+            Console.WriteLine("Дані перезавантажено. Виконайте повторний вхід.");
+        }
+
+        static string CategoryToLine(int i)
+        {
+            return catIds[i] + ";"
+                + catNames[i] + ";"
+                + (catActive[i] ? "1" : "0");
+        }
+
+        static void SaveCategories()
+        {
+            string path = PathTo("categories.txt");
+            string[] lines = new string[catCount];
+
+            for (int i = 0; i < catCount; i++)
+            {
+                lines[i] = CategoryToLine(i);
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено категорій: {catCount} ({path}).");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти categories.txt: {e.Message}");
+            }
+        }
+
+        static void LoadCategories()
+        {
+            string path = PathTo("categories.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл categories.txt не знайдено, починаємо з порожнього довідника категорій.");
+                return;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати categories.txt: {e.Message}");
+                return;
+            }
+
+            catCount = 0;
+            int maxCatId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;
+                if (catCount == CatCapacity)
+                {
+                    Console.WriteLine("Досягнуто межі довідника категорій, решту рядків пропущено.");
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 3) continue;
+
+                if (!int.TryParse(parts[0], out int id) || id <= 0) continue;
+                string name = parts[1].Trim();
+                if (name.Length == 0) continue;
+
+                bool active;
+                string activeStr = parts[2].Trim().ToLower();
+                if (activeStr == "1" || activeStr == "true" || activeStr == "активна")
+                    active = true;
+                else if (activeStr == "0" || activeStr == "false" || activeStr == "вимкнена")
+                    active = false;
+                else
+                    continue;
+
+                catIds[catCount] = id;
+                catNames[catCount] = name;
+                catActive[catCount] = active;
+
+                if (id > maxCatId) maxCatId = id;
+                catCount++;
+            }
+
+            nextCatId = maxCatId + 1;
+            Console.WriteLine($"Завантажено категорій: {catCount}.");
+        }
+
+        static string UserToLine(int i)
+        {
+            return userIds[i] + ";"
+                + userLogins[i] + ";"
+                + userPasswordHashes[i].ToString(CultureInfo.InvariantCulture) + ";"
+                + userFullNames[i] + ";"
+                + userRoles[i] + ";"
+                + (userActive[i] ? "1" : "0");
+        }
+
+        static void SaveUsers()
+        {
+            string path = PathTo("users.txt");
+            string[] lines = new string[userCount];
+
+            for (int i = 0; i < userCount; i++)
+            {
+                lines[i] = UserToLine(i);
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено користувачів: {userCount} ({path}).");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти users.txt: {e.Message}");
+            }
+        }
+
+        static void LoadUsers()
+        {
+            string path = PathTo("users.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл users.txt не знайдено, буде створено адміністратора за замовчуванням.");
+                return;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати users.txt: {e.Message}");
+                return;
+            }
+
+            userCount = 0;
+            int maxUserId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;
+                if (userCount == UserCapacity)
+                {
+                    Console.WriteLine("Досягнуто межі сховища користувачів, решту рядків пропущено.");
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 6) continue;
+
+                if (!int.TryParse(parts[0], out int id) || id <= 0) continue;
+                string login = parts[1].Trim();
+                if (login.Length == 0) continue;
+                if (!int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int hash)) continue;
+                string fullName = parts[3].Trim();
+                string role = parts[4].Trim();
+                if (fullName.Length == 0 || role.Length == 0) continue;
+
+                bool active;
+                string activeStr = parts[5].Trim().ToLower();
+                if (activeStr == "1" || activeStr == "true" || activeStr == "активний")
+                    active = true;
+                else if (activeStr == "0" || activeStr == "false" || activeStr == "неактивний")
+                    active = false;
+                else
+                    continue;
+
+                userIds[userCount] = id;
+                userLogins[userCount] = login;
+                userPasswordHashes[userCount] = hash;
+                userFullNames[userCount] = fullName;
+                userRoles[userCount] = role;
+                userActive[userCount] = active;
+
+                if (id > maxUserId) maxUserId = id;
+                userCount++;
+            }
+
+            nextUserId = maxUserId + 1;
+            Console.WriteLine($"Завантажено користувачів: {userCount}.");
         }
 
         static string RecordToLine(int i)
