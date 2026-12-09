@@ -1187,5 +1187,140 @@ namespace OnlineStore
                 Console.WriteLine($"Тестовий масив після виклику: {demo[0]:F2}");
             }
         }
+
+        static string NormalizeStoreText(string input)
+        {
+            if (input == null)
+            {
+                return "";
+            }
+
+            string result = input.Trim();
+            while (result.Contains("  "))
+            {
+                result = result.Replace("  ", " ");
+            }
+            return result;
+        }
+
+        static string FitStoreColumn(string value, int width)
+        {
+            if (value == null)
+            {
+                value = "";
+            }
+            if (width <= 0)
+            {
+                return "";
+            }
+            if (value.Length <= width)
+            {
+                return value.PadRight(width);
+            }
+            if (width == 1)
+            {
+                return "…";
+            }
+            return value.Substring(0, width - 1) + "…";
+        }
+
+        static bool LooksLikeStoreTitle(string value)
+        {
+            string norm = NormalizeStoreText(value);
+            if (norm.Length < 2)
+            {
+                return false;
+            }
+
+            int letters = 0;
+            for (int i = 0; i < norm.Length; i++)
+            {
+                char c = norm[i];
+                if (char.IsLetter(c))
+                {
+                    letters++;
+                }
+                else if (c != ' ' && c != '-' && c != '\'')
+                {
+                    return false;
+                }
+            }
+
+            return letters >= 2;
+        }
+
+        static string ReadNormalizedStoreText(string prompt, int minLength, int maxLength, bool requireLettersOnly)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string value = NormalizeStoreText(Console.ReadLine() ?? "");
+
+                if (value.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка: потрібно щонайменше {minLength} символи.");
+                    continue;
+                }
+
+                if (value.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка: не більше {maxLength} символів.");
+                    continue;
+                }
+
+                if (requireLettersOnly && !LooksLikeStoreTitle(value))
+                {
+                    Console.WriteLine("Помилка: допускаються лише літери, пробіли, дефіс і апостроф (мінімум 2 літери).");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        static void NormalizeStoreRecords()
+        {
+            for (int i = 0; i < count; i++)
+            {
+                articles[i] = NormalizeStoreText(articles[i]);
+                names[i] = NormalizeStoreText(names[i]);
+            }
+
+            for (int i = 0; i < catCount; i++)
+            {
+                catNames[i] = NormalizeStoreText(catNames[i]);
+            }
+        }
+
+        static void PrintFormattedStoreCatalog()
+        {
+            NormalizeStoreRecords();
+
+            if (count == 0)
+            {
+                Console.WriteLine("Записів поки немає.");
+                return;
+            }
+
+            Console.WriteLine(
+                $"{FitStoreColumn("ID", 4)} {FitStoreColumn("Артикул", 9)} {FitStoreColumn("Назва", 24)} {FitStoreColumn("Категорія", 18)} {FitStoreColumn("Ціна", 10)} {FitStoreColumn("Зниж.", 7)} {FitStoreColumn("Склад", 6)} {FitStoreColumn("Наявн.", 7)}"
+            );
+            Console.WriteLine(new string('-', 91));
+
+            for (int i = 0; i < count; i++)
+            {
+                string availability = inStockFlags[i] ? "так" : "ні";
+                string categoryTitle = CategoryName(categoryIds[i]);
+                string priceText = prices[i].ToString("F2", CultureInfo.InvariantCulture);
+                string discText = discounts[i].ToString("F1", CultureInfo.InvariantCulture) + "%";
+
+                Console.WriteLine(
+                    $"{FitStoreColumn(ids[i].ToString(), 4)} {FitStoreColumn(articles[i], 9)} {FitStoreColumn(names[i], 24)} {FitStoreColumn(categoryTitle, 18)} {FitStoreColumn(priceText, 10)} {FitStoreColumn(discText, 7)} {FitStoreColumn(stockQuantities[i].ToString(), 6)} {FitStoreColumn(availability, 7)}"
+                );
+            }
+
+            Console.WriteLine(new string('-', 91));
+            Console.WriteLine($"Записів: {count}.");
+        }
     }
 }
