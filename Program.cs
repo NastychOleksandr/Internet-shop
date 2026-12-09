@@ -10,6 +10,7 @@ namespace OnlineStore
         const int Capacity = 100;
         const int CatCapacity = 20;
         const int UserCapacity = 30;
+        const string CsvSeparator = ";";
 
         static int[] ids = new int[Capacity];
         static string[] articles = new string[Capacity];
@@ -78,21 +79,22 @@ namespace OnlineStore
                     case "6": ShowPivotTableMenu(); Pause(); break;
                     case "7": SaveAllData(); Pause(); break;
                     case "8": LoadAllData(); Pause(); break;
-                    case "9": ShowAllCategories(); Pause(); break;
-                    case "10": AddCategory(); Pause(); break;
-                    case "11": DisableCategory(); Pause(); break;
-                    case "12": SeedSampleProducts(); Pause(); break;
-                    case "13": ShowAbout(); Pause(); break;
-                    case "14": ShowDiscountTable(); Pause(); break;
-                    case "15": ShowSalesMatrix(); Pause(); break;
-                    case "16":
+                    case "9": ExportCsv(); Pause(); break;
+                    case "10": ShowAllCategories(); Pause(); break;
+                    case "11": AddCategory(); Pause(); break;
+                    case "12": DisableCategory(); Pause(); break;
+                    case "13": SeedSampleProducts(); Pause(); break;
+                    case "14": ShowAbout(); Pause(); break;
+                    case "15": ShowDiscountTable(); Pause(); break;
+                    case "16": ShowSalesMatrix(); Pause(); break;
+                    case "17":
                         double val = ReadDouble("Введіть значення ціни (0..1000000): ", 0, 1000000);
                         AddSeriesValue(priceSeries, ref seriesCount, val, Capacity);
                         Console.WriteLine($"Лічильник у Main: {seriesCount}");
                         Pause();
                         break;
-                    case "17": PrintSeriesTable(priceSeries, seriesCount); Pause(); break;
-                    case "18":
+                    case "18": PrintSeriesTable(priceSeries, seriesCount); Pause(); break;
+                    case "19":
                         if (seriesCount <= 0)
                         {
                             Console.WriteLine("Масив порожній, видаляти нічого.");
@@ -105,19 +107,90 @@ namespace OnlineStore
                         }
                         Pause();
                         break;
-                    case "19": PrintSeriesStatistics(priceSeries, seriesCount); Pause(); break;
-                    case "20": RunTypeExperiment(priceSeries, seriesCount); Pause(); break;
-                    case "21": InspectTextEncoding(); Pause(); break;
-                    case "22": ChangePassword(); Pause(); break;
-                    case "23": LogoutUser(); Pause(); break;
-                    case "24": DeleteProductById(); Pause(); break;
-                    case "25": ShowProductSummary(); Pause(); break;
+                    case "20": PrintSeriesStatistics(priceSeries, seriesCount); Pause(); break;
+                    case "21": RunTypeExperiment(priceSeries, seriesCount); Pause(); break;
+                    case "22": InspectTextEncoding(); Pause(); break;
+                    case "23": ChangePassword(); Pause(); break;
+                    case "24": LogoutUser(); Pause(); break;
+                    case "25": DeleteProductById(); Pause(); break;
+                    case "26": ShowProductSummary(); Pause(); break;
                     case "0": running = !ConfirmExitWithUnsavedChanges(); break;
                     default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
                 }
             }
 
             Console.WriteLine("Роботу завершено. До побачення!");
+        }
+
+        static string Escape(string value)
+        {
+            if (value == null) return "";
+
+            bool needQuotes = value.Contains(CsvSeparator)
+                || value.Contains("\"")
+                || value.Contains("\n")
+                || value.Contains("\r");
+
+            if (!needQuotes) return value;
+
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+
+        static void ExportCsv()
+        {
+            if (!EnsureAuthenticated(true)) return;
+
+            string path = PathTo("records.csv");
+            string[] lines = new string[count + 1];
+
+            lines[0] = string.Join(
+                CsvSeparator,
+                "ID",
+                "Артикул",
+                "Назва",
+                "КодКатегорії",
+                "Категорія",
+                "Ціна",
+                "Знижка",
+                "КількістьНаСкладі",
+                "ВНаявності"
+            );
+
+            for (int i = 0; i < count; i++)
+            {
+                lines[i + 1] = string.Join(
+                    CsvSeparator,
+                    ids[i].ToString(CultureInfo.InvariantCulture),
+                    Escape(articles[i]),
+                    Escape(names[i]),
+                    categoryIds[i].ToString(CultureInfo.InvariantCulture),
+                    Escape(CategoryName(categoryIds[i])),
+                    prices[i].ToString("F2", CultureInfo.InvariantCulture),
+                    discounts[i].ToString("F2", CultureInfo.InvariantCulture),
+                    stockQuantities[i].ToString(CultureInfo.InvariantCulture),
+                    inStockFlags[i] ? "1" : "0"
+                );
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Вивантажено записів у CSV: {count}");
+                Console.WriteLine($"Файл: {path}");
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                Console.WriteLine($"Не вдалося записати CSV: папку не знайдено ({e.Message}).");
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Не вдалося записати CSV: недостатньо прав доступу ({e.Message}).");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося записати CSV: {e.Message}");
+                Console.WriteLine("Можливо, файл відкритий в Excel або LibreOffice.");
+            }
         }
 
         static bool ConfirmExitWithUnsavedChanges()
@@ -759,36 +832,37 @@ namespace OnlineStore
             {
                 Console.WriteLine("7 — зберегти у файл");
                 Console.WriteLine("8 — завантажити з файлу");
+                Console.WriteLine("9 — експорт у CSV");
             }
             if (admin)
             {
-                Console.WriteLine("9 — показати довідник категорій");
-                Console.WriteLine("10 — додати категорію");
-                Console.WriteLine("11 — вимкнути категорію");
-                Console.WriteLine("12 — заповнити тестовими записами");
+                Console.WriteLine("10 — показати довідник категорій");
+                Console.WriteLine("11 — додати категорію");
+                Console.WriteLine("12 — вимкнути категорію");
+                Console.WriteLine("13 — заповнити тестовими записами");
             }
-            Console.WriteLine("13 — довідка про предметну область");
-            Console.WriteLine("14 — табулювання вартості замовлення зі знижкою");
-            Console.WriteLine("15 — зведена таблиця продажів за категоріями та днями");
+            Console.WriteLine("14 — довідка про предметну область");
+            Console.WriteLine("15 — табулювання вартості замовлення зі знижкою");
+            Console.WriteLine("16 — зведена таблиця продажів за категоріями та днями");
             if (admin)
             {
-                Console.WriteLine("16 — додати значення у масив");
+                Console.WriteLine("17 — додати значення у масив");
             }
-            Console.WriteLine("17 — показати масив значень");
+            Console.WriteLine("18 — показати масив значень");
             if (admin)
             {
-                Console.WriteLine("18 — видалити елемент за номером");
+                Console.WriteLine("19 — видалити елемент за номером");
             }
-            Console.WriteLine("19 — показати статистику масиву");
-            Console.WriteLine("20 — дослід: значимий та посилальний типи");
-            Console.WriteLine("21 — дослід кодів символів та UTF-8");
-            Console.WriteLine("22 — змінити пароль");
-            Console.WriteLine("23 — вийти з акаунта");
+            Console.WriteLine("20 — показати статистику масиву");
+            Console.WriteLine("21 — дослід: значимий та посилальний типи");
+            Console.WriteLine("22 — дослід кодів символів та UTF-8");
+            Console.WriteLine("23 — змінити пароль");
+            Console.WriteLine("24 — вийти з акаунта");
             if (admin)
             {
-                Console.WriteLine("24 — видалити запис за номером");
+                Console.WriteLine("25 — видалити запис за номером");
             }
-            Console.WriteLine("25 — підсумки");
+            Console.WriteLine("26 — підсумки");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
         }
@@ -1537,7 +1611,7 @@ namespace OnlineStore
 
             if (!HasActiveCategories())
             {
-                Console.WriteLine("Немає жодної активної категорії. Спочатку додайте категорію в довідник (пункт 10).");
+                Console.WriteLine("Немає жодної активної категорії. Спочатку додайте категорію в довідник (пункт 11).");
                 return;
             }
 
