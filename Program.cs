@@ -1885,6 +1885,14 @@ namespace OnlineStore
             }
 
             count--;
+            ids[count] = 0;
+            articles[count] = null;
+            names[count] = null;
+            categoryIds[count] = 0;
+            prices[count] = 0.0;
+            discounts[count] = 0.0;
+            stockQuantities[count] = 0;
+            inStockFlags[count] = false;
             hasUnsavedChanges = true;
             Console.WriteLine($"Запис №{targetId} видалено. Залишилось записів: {count}.");
         }
