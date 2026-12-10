@@ -243,16 +243,16 @@ namespace OnlineStore
             }
             catch (DirectoryNotFoundException e)
             {
-                Console.WriteLine($"Не вдалося записати CSV: папку не знайдено ({e.Message}).");
+                Console.WriteLine($"Помилка експорту CSV: папку призначення не знайдено ({e.Message}).");
             }
             catch (UnauthorizedAccessException e)
             {
-                Console.WriteLine($"Не вдалося записати CSV: недостатньо прав доступу ({e.Message}).");
+                Console.WriteLine($"Помилка експорту CSV: немає прав на запис у файл або папку ({e.Message}).");
             }
             catch (IOException e)
             {
-                Console.WriteLine($"Не вдалося записати CSV: {e.Message}");
-                Console.WriteLine("Можливо, файл відкритий в Excel або LibreOffice.");
+                Console.WriteLine($"Помилка експорту CSV: не вдалося записати файл ({e.Message}).");
+                Console.WriteLine("Можливо, records.csv відкритий в Excel або LibreOffice.");
             }
         }
 
@@ -274,23 +274,23 @@ namespace OnlineStore
             }
             catch (FileNotFoundException)
             {
-                Console.WriteLine($"Файл CSV не знайдено: {path}");
+                Console.WriteLine($"Помилка імпорту CSV: файл «{path}» не знайдено.");
                 return;
             }
             catch (DirectoryNotFoundException e)
             {
-                Console.WriteLine($"Папку для файлу CSV не знайдено: {e.Message}");
+                Console.WriteLine($"Помилка імпорту CSV: папку не знайдено ({e.Message}).");
                 return;
             }
             catch (UnauthorizedAccessException e)
             {
-                Console.WriteLine($"Немає прав доступу для читання CSV: {e.Message}");
+                Console.WriteLine($"Помилка імпорту CSV: немає прав доступу до файлу ({e.Message}).");
                 return;
             }
             catch (IOException e)
             {
-                Console.WriteLine($"Не вдалося прочитати CSV: {e.Message}");
-                Console.WriteLine("Можливо, файл відкритий у іншій програмі.");
+                Console.WriteLine($"Помилка імпорту CSV: не вдалося прочитати файл ({e.Message}).");
+                Console.WriteLine("Можливо, файл відкритий або заблокований іншою програмою.");
                 return;
             }
 
@@ -589,6 +589,16 @@ namespace OnlineStore
                 File.WriteAllLines(path, lines, Encoding.UTF8);
                 Console.WriteLine($"Збережено категорій: {catCount} ({path}).");
             }
+            catch (DirectoryNotFoundException e)
+            {
+                hasUnsavedChanges = true;
+                Console.WriteLine($"Не вдалося зберегти categories.txt: папку не знайдено ({e.Message}).");
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                hasUnsavedChanges = true;
+                Console.WriteLine($"Не вдалося зберегти categories.txt: немає прав доступу ({e.Message}).");
+            }
             catch (IOException e)
             {
                 hasUnsavedChanges = true;
@@ -609,6 +619,16 @@ namespace OnlineStore
             try
             {
                 lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати categories.txt: папку не знайдено ({e.Message}).");
+                return;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати categories.txt: немає прав доступу ({e.Message}).");
+                return;
             }
             catch (IOException e)
             {
@@ -682,6 +702,16 @@ namespace OnlineStore
                 hasUnsavedChanges = false;
                 Console.WriteLine($"Збережено користувачів: {userCount} ({path}).");
             }
+            catch (DirectoryNotFoundException e)
+            {
+                hasUnsavedChanges = true;
+                Console.WriteLine($"Не вдалося зберегти users.txt: папку не знайдено ({e.Message}).");
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                hasUnsavedChanges = true;
+                Console.WriteLine($"Не вдалося зберегти users.txt: немає прав доступу ({e.Message}).");
+            }
             catch (IOException e)
             {
                 hasUnsavedChanges = true;
@@ -702,6 +732,16 @@ namespace OnlineStore
             try
             {
                 lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати users.txt: папку не знайдено ({e.Message}).");
+                return;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати users.txt: немає прав доступу ({e.Message}).");
+                return;
             }
             catch (IOException e)
             {
@@ -785,6 +825,16 @@ namespace OnlineStore
                 File.WriteAllLines(path, lines, Encoding.UTF8);
                 Console.WriteLine($"Збережено записів: {count} ({path}).");
             }
+            catch (DirectoryNotFoundException e)
+            {
+                hasUnsavedChanges = true;
+                Console.WriteLine($"Не вдалося зберегти records.txt: папку не знайдено ({e.Message}).");
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                hasUnsavedChanges = true;
+                Console.WriteLine($"Не вдалося зберегти records.txt: немає прав доступу ({e.Message}).");
+            }
             catch (IOException e)
             {
                 hasUnsavedChanges = true;
@@ -805,6 +855,16 @@ namespace OnlineStore
             try
             {
                 lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати records.txt: папку не знайдено ({e.Message}).");
+                return;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати records.txt: немає прав доступу ({e.Message}).");
+                return;
             }
             catch (IOException e)
             {
