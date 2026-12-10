@@ -1652,7 +1652,7 @@ namespace OnlineStore
 
             for (int i = 0; i < count; i++)
             {
-                if (names[i].Contains(query))
+                if (names[i].ToLower().Contains(query.ToLower()))
                 {
                     if (!headerPrinted)
                     {
