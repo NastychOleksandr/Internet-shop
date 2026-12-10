@@ -301,6 +301,8 @@ namespace OnlineStore
             string[] rejectReasons = new string[totalRead > 0 ? totalRead : 1];
             int rejectCount = 0;
 
+            bool backupUnsavedChanges = hasUnsavedChanges;
+
             int backupCount = count;
             int backupNextId = nextId;
             int[] backupIds = new int[Capacity];
@@ -479,6 +481,9 @@ namespace OnlineStore
                     discounts[i] = backupDiscounts[i];
                     stockQuantities[i] = backupStockQuantities[i];
                     inStockFlags[i] = backupInStockFlags[i];
+
+                    hasUnsavedChanges = backupUnsavedChanges;
+
                 }
             }
 
@@ -1179,6 +1184,7 @@ namespace OnlineStore
 
         static void ShowMenu()
         {
+            Console.Clear();
             bool admin = IsAdmin();
             Console.WriteLine($"=== Інтернет-магазин [{userRoles[currentUserIndex]}] ===");
             Console.WriteLine("1 — показати всі записи");
