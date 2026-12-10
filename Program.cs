@@ -80,21 +80,22 @@ namespace OnlineStore
                     case "7": SaveAllData(); Pause(); break;
                     case "8": LoadAllData(); Pause(); break;
                     case "9": ExportCsv(); Pause(); break;
-                    case "10": ShowAllCategories(); Pause(); break;
-                    case "11": AddCategory(); Pause(); break;
-                    case "12": DisableCategory(); Pause(); break;
-                    case "13": SeedSampleProducts(); Pause(); break;
-                    case "14": ShowAbout(); Pause(); break;
-                    case "15": ShowDiscountTable(); Pause(); break;
-                    case "16": ShowSalesMatrix(); Pause(); break;
-                    case "17":
+                    case "10": ImportCsv(); Pause(); break;
+                    case "11": ShowAllCategories(); Pause(); break;
+                    case "12": AddCategory(); Pause(); break;
+                    case "13": DisableCategory(); Pause(); break;
+                    case "14": SeedSampleProducts(); Pause(); break;
+                    case "15": ShowAbout(); Pause(); break;
+                    case "16": ShowDiscountTable(); Pause(); break;
+                    case "17": ShowSalesMatrix(); Pause(); break;
+                    case "18":
                         double val = ReadDouble("Введіть значення ціни (0..1000000): ", 0, 1000000);
                         AddSeriesValue(priceSeries, ref seriesCount, val, Capacity);
                         Console.WriteLine($"Лічильник у Main: {seriesCount}");
                         Pause();
                         break;
-                    case "18": PrintSeriesTable(priceSeries, seriesCount); Pause(); break;
-                    case "19":
+                    case "19": PrintSeriesTable(priceSeries, seriesCount); Pause(); break;
+                    case "20":
                         if (seriesCount <= 0)
                         {
                             Console.WriteLine("Масив порожній, видаляти нічого.");
@@ -107,13 +108,13 @@ namespace OnlineStore
                         }
                         Pause();
                         break;
-                    case "20": PrintSeriesStatistics(priceSeries, seriesCount); Pause(); break;
-                    case "21": RunTypeExperiment(priceSeries, seriesCount); Pause(); break;
-                    case "22": InspectTextEncoding(); Pause(); break;
-                    case "23": ChangePassword(); Pause(); break;
-                    case "24": LogoutUser(); Pause(); break;
-                    case "25": DeleteProductById(); Pause(); break;
-                    case "26": ShowProductSummary(); Pause(); break;
+                    case "21": PrintSeriesStatistics(priceSeries, seriesCount); Pause(); break;
+                    case "22": RunTypeExperiment(priceSeries, seriesCount); Pause(); break;
+                    case "23": InspectTextEncoding(); Pause(); break;
+                    case "24": ChangePassword(); Pause(); break;
+                    case "25": LogoutUser(); Pause(); break;
+                    case "26": DeleteProductById(); Pause(); break;
+                    case "27": ShowProductSummary(); Pause(); break;
                     case "0": running = !ConfirmExitWithUnsavedChanges(); break;
                     default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
                 }
@@ -134,6 +135,68 @@ namespace OnlineStore
             if (!needQuotes) return value;
 
             return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+
+        static string[] SplitCsvLine(string line)
+        {
+            char sep = CsvSeparator[0];
+            int countFields = 1;
+            bool inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char ch = line[i];
+                if (ch == '"')
+                {
+                    if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        i++;
+                    }
+                    else
+                    {
+                        inQuotes = !inQuotes;
+                    }
+                }
+                else if (ch == sep && !inQuotes)
+                {
+                    countFields++;
+                }
+            }
+
+            string[] result = new string[countFields];
+            int fieldIndex = 0;
+            StringBuilder current = new StringBuilder();
+            inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char ch = line[i];
+                if (ch == '"')
+                {
+                    if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        current.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        inQuotes = !inQuotes;
+                    }
+                }
+                else if (ch == sep && !inQuotes)
+                {
+                    result[fieldIndex] = current.ToString();
+                    fieldIndex++;
+                    current.Clear();
+                }
+                else
+                {
+                    current.Append(ch);
+                }
+            }
+
+            result[fieldIndex] = current.ToString();
+            return result;
         }
 
         static void ExportCsv()
@@ -190,6 +253,248 @@ namespace OnlineStore
             {
                 Console.WriteLine($"Не вдалося записати CSV: {e.Message}");
                 Console.WriteLine("Можливо, файл відкритий в Excel або LibreOffice.");
+            }
+        }
+
+        static void ImportCsv()
+        {
+            if (!EnsureAuthenticated(true)) return;
+
+            Console.WriteLine("Оберіть режим імпорту CSV:");
+            Console.WriteLine("1 — додати прочитане до наявних записів");
+            Console.WriteLine("2 — замінити прочитаним усе сховище");
+            int mode = ReadInt("Ваш вибір (1 або 2): ", 1, 2);
+
+            string path = PathTo("records.csv");
+            string[] lines;
+
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine($"Файл CSV не знайдено: {path}");
+                return;
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                Console.WriteLine($"Папку для файлу CSV не знайдено: {e.Message}");
+                return;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Немає прав доступу для читання CSV: {e.Message}");
+                return;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати CSV: {e.Message}");
+                Console.WriteLine("Можливо, файл відкритий у іншій програмі.");
+                return;
+            }
+
+            int totalRead = lines.Length;
+            int accepted = 0;
+            int overflowSkipped = 0;
+
+            string[] rejectReasons = new string[totalRead > 0 ? totalRead : 1];
+            int rejectCount = 0;
+
+            int backupCount = count;
+            int backupNextId = nextId;
+            int[] backupIds = new int[Capacity];
+            string[] backupArticles = new string[Capacity];
+            string[] backupNames = new string[Capacity];
+            int[] backupCategoryIds = new int[Capacity];
+            double[] backupPrices = new double[Capacity];
+            double[] backupDiscounts = new double[Capacity];
+            int[] backupStockQuantities = new int[Capacity];
+            bool[] backupInStockFlags = new bool[Capacity];
+
+            for (int i = 0; i < count; i++)
+            {
+                backupIds[i] = ids[i];
+                backupArticles[i] = articles[i];
+                backupNames[i] = names[i];
+                backupCategoryIds[i] = categoryIds[i];
+                backupPrices[i] = prices[i];
+                backupDiscounts[i] = discounts[i];
+                backupStockQuantities[i] = stockQuantities[i];
+                backupInStockFlags[i] = inStockFlags[i];
+            }
+
+            if (mode == 2)
+            {
+                count = 0;
+                nextId = 1;
+            }
+
+            int maxId = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (ids[i] > maxId) maxId = ids[i];
+            }
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int lineNumber = i + 1;
+                string rawLine = lines[i];
+
+                if (string.IsNullOrWhiteSpace(rawLine))
+                {
+                    rejectReasons[rejectCount++] = $"рядок {lineNumber}: порожній рядок";
+                    continue;
+                }
+
+                string[] parts = SplitCsvLine(rawLine);
+
+                if (i == 0 && parts.Length > 0 && !int.TryParse(parts[0].Trim(), out _))
+                {
+                    continue;
+                }
+
+                if (parts.Length != 9 && parts.Length != 8)
+                {
+                    rejectReasons[rejectCount++] = $"рядок {lineNumber}: полів {parts.Length} замість 8 або 9";
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0].Trim(), out int parsedId) || parsedId <= 0)
+                {
+                    rejectReasons[rejectCount++] = $"рядок {lineNumber}: «{parts[0].Trim()}» не є коректним числовим ID";
+                    continue;
+                }
+
+                string article = parts[1].Trim();
+                if (article.Length == 0)
+                {
+                    rejectReasons[rejectCount++] = $"рядок {lineNumber}: порожній артикул";
+                    continue;
+                }
+
+                string name = parts[2].Trim();
+                if (name.Length == 0)
+                {
+                    rejectReasons[rejectCount++] = $"рядок {lineNumber}: порожня назва товару";
+                    continue;
+                }
+
+                if (!int.TryParse(parts[3].Trim(), out int catId) || catId <= 0)
+                {
+                    rejectReasons[rejectCount++] = $"рядок {lineNumber}: «{parts[3].Trim()}» не є коректним кодом категорії";
+                    continue;
+                }
+
+                int priceIdx = parts.Length == 9 ? 5 : 4;
+                int discountIdx = parts.Length == 9 ? 6 : 5;
+                int stockIdx = parts.Length == 9 ? 7 : 6;
+                int inStockIdx = parts.Length == 9 ? 8 : 7;
+
+                if (!double.TryParse(parts[priceIdx].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double price)
+                    || price < 0.01 || price > 1000000.0)
+                {
+                    rejectReasons[rejectCount++] = $"рядок {lineNumber}: «{parts[priceIdx].Trim()}» не є коректною ціною";
+                    continue;
+                }
+
+                if (!double.TryParse(parts[discountIdx].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double discount)
+                    || discount < 0.0 || discount > 100.0)
+                {
+                    rejectReasons[rejectCount++] = $"рядок {lineNumber}: «{parts[discountIdx].Trim()}» не є коректною знижкою";
+                    continue;
+                }
+
+                if (!int.TryParse(parts[stockIdx].Trim(), out int stock) || stock < 0 || stock > 100000)
+                {
+                    rejectReasons[rejectCount++] = $"рядок {lineNumber}: «{parts[stockIdx].Trim()}» не є коректною кількістю на складі";
+                    continue;
+                }
+
+                string stockFlagRaw = parts[inStockIdx].Trim().ToLower();
+                bool inStock;
+                if (stockFlagRaw == "1" || stockFlagRaw == "true" || stockFlagRaw == "так")
+                {
+                    inStock = true;
+                }
+                else if (stockFlagRaw == "0" || stockFlagRaw == "false" || stockFlagRaw == "ні")
+                {
+                    inStock = false;
+                }
+                else
+                {
+                    rejectReasons[rejectCount++] = $"рядок {lineNumber}: «{parts[inStockIdx].Trim()}» не є коректним значенням наявності";
+                    continue;
+                }
+
+                if (count >= Capacity)
+                {
+                    overflowSkipped++;
+                    continue;
+                }
+
+                int targetId = parsedId;
+                if (mode == 1)
+                {
+                    for (int k = 0; k < count; k++)
+                    {
+                        if (ids[k] == targetId)
+                        {
+                            targetId = maxId + 1;
+                            break;
+                        }
+                    }
+                }
+
+                ids[count] = targetId;
+                articles[count] = article;
+                names[count] = name;
+                categoryIds[count] = catId;
+                prices[count] = price;
+                discounts[count] = discount;
+                stockQuantities[count] = stock;
+                inStockFlags[count] = inStock;
+
+                if (targetId > maxId) maxId = targetId;
+                count++;
+                accepted++;
+            }
+
+            if (accepted > 0)
+            {
+                nextId = maxId + 1;
+                hasUnsavedChanges = true;
+            }
+            else if (mode == 2)
+            {
+                count = backupCount;
+                nextId = backupNextId;
+                for (int i = 0; i < count; i++)
+                {
+                    ids[i] = backupIds[i];
+                    articles[i] = backupArticles[i];
+                    names[i] = backupNames[i];
+                    categoryIds[i] = backupCategoryIds[i];
+                    prices[i] = backupPrices[i];
+                    discounts[i] = backupDiscounts[i];
+                    stockQuantities[i] = backupStockQuantities[i];
+                    inStockFlags[i] = backupInStockFlags[i];
+                }
+            }
+
+            Console.WriteLine("=== Звіт про імпорт CSV ===");
+            Console.WriteLine($"Прочитано рядків: {totalRead}");
+            Console.WriteLine($"Прийнято: {accepted}");
+            Console.WriteLine($"Відкинуто: {rejectCount}");
+
+            for (int r = 0; r < rejectCount; r++)
+            {
+                Console.WriteLine($"  {rejectReasons[r]}");
+            }
+
+            if (overflowSkipped > 0)
+            {
+                Console.WriteLine($"Поза межами місткості сховища ({Capacity}) залишилось записів: {overflowSkipped}");
             }
         }
 
@@ -833,36 +1138,37 @@ namespace OnlineStore
                 Console.WriteLine("7 — зберегти у файл");
                 Console.WriteLine("8 — завантажити з файлу");
                 Console.WriteLine("9 — експорт у CSV");
+                Console.WriteLine("10 — імпорт з CSV");
             }
             if (admin)
             {
-                Console.WriteLine("10 — показати довідник категорій");
-                Console.WriteLine("11 — додати категорію");
-                Console.WriteLine("12 — вимкнути категорію");
-                Console.WriteLine("13 — заповнити тестовими записами");
+                Console.WriteLine("11 — показати довідник категорій");
+                Console.WriteLine("12 — додати категорію");
+                Console.WriteLine("13 — вимкнути категорію");
+                Console.WriteLine("14 — заповнити тестовими записами");
             }
-            Console.WriteLine("14 — довідка про предметну область");
-            Console.WriteLine("15 — табулювання вартості замовлення зі знижкою");
-            Console.WriteLine("16 — зведена таблиця продажів за категоріями та днями");
+            Console.WriteLine("15 — довідка про предметну область");
+            Console.WriteLine("16 — табулювання вартості замовлення зі знижкою");
+            Console.WriteLine("17 — зведена таблиця продажів за категоріями та днями");
             if (admin)
             {
-                Console.WriteLine("17 — додати значення у масив");
+                Console.WriteLine("18 — додати значення у масив");
             }
-            Console.WriteLine("18 — показати масив значень");
+            Console.WriteLine("19 — показати масив значень");
             if (admin)
             {
-                Console.WriteLine("19 — видалити елемент за номером");
+                Console.WriteLine("20 — видалити елемент за номером");
             }
-            Console.WriteLine("20 — показати статистику масиву");
-            Console.WriteLine("21 — дослід: значимий та посилальний типи");
-            Console.WriteLine("22 — дослід кодів символів та UTF-8");
-            Console.WriteLine("23 — змінити пароль");
-            Console.WriteLine("24 — вийти з акаунта");
+            Console.WriteLine("21 — показати статистику масиву");
+            Console.WriteLine("22 — дослід: значимий та посилальний типи");
+            Console.WriteLine("23 — дослід кодів символів та UTF-8");
+            Console.WriteLine("24 — змінити пароль");
+            Console.WriteLine("25 — вийти з акаунта");
             if (admin)
             {
-                Console.WriteLine("25 — видалити запис за номером");
+                Console.WriteLine("26 — видалити запис за номером");
             }
-            Console.WriteLine("26 — підсумки");
+            Console.WriteLine("27 — підсумки");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
         }
@@ -1611,7 +1917,7 @@ namespace OnlineStore
 
             if (!HasActiveCategories())
             {
-                Console.WriteLine("Немає жодної активної категорії. Спочатку додайте категорію в довідник (пункт 11).");
+                Console.WriteLine("Немає жодної активної категорії. Спочатку додайте категорію в довідник (пункт 12).");
                 return;
             }
 
